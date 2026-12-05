@@ -93,6 +93,36 @@ class LiveHtmlTransformerTest {
     }
 
     @Test
+    fun `live transformer settings preserve conditional headers on writes`() {
+        val observed = LinkedBlockingQueue<Pair<String?, String?>>()
+        val server = server { exchange ->
+            observed.add(
+                exchange.requestHeaders.getFirst("If-None-Match") to
+                    exchange.requestHeaders.getFirst("If-Modified-Since"),
+            )
+        }
+        val handler = SystemHttpCompatibilityHandler(
+            config = PppHttpCompatibilityConfig(),
+            transformerSettings = { HtmlTransformerSettings(false, false, false, false) },
+        )
+        try {
+            val modifiedSince = "Tue, 29 Sep 2026 12:00:00 GMT"
+            val request = request(server).let {
+                it.copy(
+                    method = "PUT",
+                    headers = it.headers + listOf("If-None-Match" to "*", "If-Modified-Since" to modifiedSince),
+                    body = "test content".toByteArray(),
+                )
+            }
+            assertEquals(200, handler.handle(connection(), request).statusCode)
+            assertEquals("*" to modifiedSince, observed.poll(2, TimeUnit.SECONDS))
+        } finally {
+            handler.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `in flight response keeps its settings object and next request gets new setting`() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
