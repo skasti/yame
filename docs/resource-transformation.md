@@ -16,10 +16,11 @@ Within one YAME process the transformation pipeline is treated as stable. Theref
 
 Live transformer controls are an exception to the stable-profile assumption:
 the TUI's HTTP handler marks HTML responses `Cache-Control: no-store` and omits
-their source validators. It also suppresses upstream conditional GET headers
-while live controls are active, so browser-cached HTML from a previous switch
-combination cannot be reused through a `304` response. Static handlers retain
-the existing source-validator behavior.
+their source validators. It also suppresses upstream `If-None-Match` and
+`If-Modified-Since` on GET and HEAD hops while live controls are active, so
+browser-cached HTML from a previous switch combination cannot be reused through
+a `304` response. Other methods retain their preconditions. Static handlers
+retain the existing source-validator behavior.
 
 Byte-specific metadata is different. `Content-Length`, content digests and encodings that no longer describe the emitted representation must be removed or regenerated after transformation.
 
