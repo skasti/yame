@@ -275,10 +275,12 @@ internal class SystemHttpCompatibilityHandler(
                 "$method $uri",
             )
             val builder = HttpRequest.newBuilder(uri).timeout(Duration.ofMillis(config.requestTimeoutMillis))
+            // For writes, these headers can be preconditions rather than cache validators.
+            val bypassCacheRevalidation = transformerSettings != null && (method == "GET" || method == "HEAD")
             request.headers.forEach { (name, value) ->
                 val normalizedName = name.lowercase(Locale.ROOT)
                 if (normalizedName !in REQUEST_HEADERS_TO_STRIP && normalizedName !in requestConnectionHeadersToStrip &&
-                    (transformerSettings == null || normalizedName !in setOf("if-none-match", "if-modified-since")) &&
+                    (!bypassCacheRevalidation || normalizedName !in CACHE_REVALIDATION_REQUEST_HEADERS) &&
                     (forwardSensitiveHeaders || normalizedName !in SENSITIVE_REQUEST_HEADERS)) {
                     builder.header(name, value)
                 }
@@ -1481,6 +1483,7 @@ internal class SystemHttpCompatibilityHandler(
         val HEADER_NAME_PATTERN = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
         val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
         val REQUEST_HEADERS_TO_STRIP = setOf("host", "connection", "proxy-connection", "proxy-authorization", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "content-length", "accept-encoding", "expect", "cookie", "cookie2")
+        val CACHE_REVALIDATION_REQUEST_HEADERS = setOf("if-none-match", "if-modified-since")
         val SENSITIVE_REQUEST_HEADERS = setOf("authorization", "cookie", "cookie2")
         val RESPONSE_HEADERS_TO_STRIP = setOf("connection", "proxy-connection", "keep-alive", "transfer-encoding", "trailer", "upgrade", "content-length")
         val RESPONSE_COOKIE_HEADERS = setOf("set-cookie", "set-cookie2")
